@@ -5,7 +5,7 @@
 
 ---
 
-## Core Idea (In Plain Words)
+## Core Idea
 
 Standard audio quantizers (`VQ-VAE`, `RVQ`, `SimVQ`, `FSQ`, `LFQ`, `BSQ`) store **fixed points** (centroids or grid vertices). Each 20 ms audio frame is rounded to the nearest point in the table.
 
