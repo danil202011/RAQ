@@ -105,6 +105,12 @@
     transition: all 0.25s ease;
   }
   .btn:hover { background: rgba(56, 232, 255, 0.22); }
+  .btn.active-dim {
+    border-color: rgba(56, 232, 255, 0.85);
+    background: rgba(56, 232, 255, 0.28);
+    color: #ffffff;
+    box-shadow: 0 0 14px rgba(56, 232, 255, 0.45);
+  }
   .btn.active-danger {
     border-color: rgba(255, 80, 120, 0.75);
     background: rgba(255, 60, 100, 0.24);
@@ -159,8 +165,15 @@
   <div id="step-tag">ШАГ 01 / 04</div>
   <div id="step-title">Непрерывное пространство и векторы</div>
   <div id="step-desc">Обычные кодеки (VQ, FSQ) грубо округляют каждый вектор к ближайшей точке-шаблону. RAQ работает прямо в непрерывном пространстве без фиксированной сетки.</div>
+  <div class="card-actions" style="margin-bottom: 10px;">
+    <button class="btn dim-btn" data-dim="3">3D</button>
+    <button class="btn dim-btn active-dim" data-dim="16">16D</button>
+    <button class="btn dim-btn" data-dim="64">64D</button>
+    <button class="btn dim-btn" data-dim="512">512D</button>
+  </div>
   <div class="card-actions">
-    <button class="btn" id="btn-drop">Симуляция потери 15% пакетов</button>
+    <button class="btn" id="btn-drop">Потеря 15% пакетов</button>
+    <button class="btn" id="btn-bloom">Свечение: ВКЛ</button>
     <button class="btn" id="btn-pause">Пауза</button>
   </div>
 </div>
@@ -236,7 +249,8 @@ controls.autoRotateSpeed = 0.35;
 
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-composer.addPass(new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.72, 0.5, 0.22));
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.72, 0.5, 0.22);
+composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
 
 // --- Lighting ---
@@ -345,6 +359,36 @@ for (let i = 0; i < N_SLICES; i++) {
   const sparkMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x7ef9ff, emissiveIntensity: 2.4, roughness: 0.1, metalness: 0.8 });
   const spark = new THREE.Mesh(sparkGeo, sparkMat);
   planeGroup.add(spark);
+
+  // Extra orthogonal Stiefel sheets & normals for 16D / 64D / 512D hyper-projections!
+  const extraSheets = [];
+  const extraSpecs = [
+    { rot: [Math.PI / 2, 0, 0], minDim: 16, col: 0x9b6dff },
+    { rot: [0, Math.PI / 2, 0], minDim: 64, col: 0xff4fd8 },
+    { rot: [Math.PI / 4, Math.PI / 4, 0], minDim: 512, col: 0xffd166 }
+  ];
+  for (const sp of extraSpecs) {
+    const eg = new THREE.Group();
+    eg.rotation.set(sp.rot[0], sp.rot[1], sp.rot[2]);
+    const eMat = new THREE.MeshPhysicalMaterial({
+      color: sp.col, emissive: sp.col, emissiveIntensity: 0.16,
+      roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.14,
+      side: THREE.DoubleSide, depthWrite: false
+    });
+    eg.add(new THREE.Mesh(planeGeo, eMat));
+    const efMat = new THREE.LineBasicMaterial({ color: sp.col, transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending });
+    eg.add(new THREE.LineSegments(edgeGeo, efMat));
+    const enArrow = createVectorArrow(sp.col, 1.5);
+    enArrow.group.rotation.x = Math.PI / 2;
+    enArrow.shaft.scale.set(0.8, 1.15, 0.8);
+    enArrow.shaft.position.y = 0.575;
+    enArrow.head.position.y = 1.22;
+    eg.add(enArrow.group);
+    eg.visible = sp.minDim <= 16;
+    planeGroup.add(eg);
+    extraSheets.push({ group: eg, eMat, efMat, minDim: sp.minDim });
+  }
+
   scene.add(planeGroup);
 
   const projGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
@@ -353,7 +397,7 @@ for (let i = 0; i < N_SLICES; i++) {
   scene.add(projLine);
 
   slices.push({
-    u, planeColor, sigArrow, planeGroup, glassMat, frameMat, pGrid, normArrow, spark, sparkMat,
+    u, planeColor, sigArrow, planeGroup, glassMat, frameMat, pGrid, normArrow, spark, sparkMat, extraSheets,
     projLine, projGeo, projMat,
     baseRot: new THREE.Euler(Math.sin(i * 1.7 + 0.3) * 0.75, Math.cos(i * 1.2 + 0.8) * 0.82, Math.sin(i * 2.1) * 0.45),
     explodeOffset: new THREE.Vector3((u - 0.5) * 3.6, Math.sin(i * 2.3) * 2.6, Math.cos(i * 1.9) * 2.6)
@@ -381,12 +425,38 @@ const stepTag = document.getElementById('step-tag');
 const stepTitle = document.getElementById('step-title');
 const stepDesc = document.getElementById('step-desc');
 const btnDrop = document.getElementById('btn-drop');
+const btnBloom = document.getElementById('btn-bloom');
 const btnPause = document.getElementById('btn-pause');
+const dimBtns = Array.from(document.querySelectorAll('.dim-btn'));
 
+let bloomEnabled = true;
+btnBloom.addEventListener('click', () => {
+  bloomEnabled = !bloomEnabled;
+  bloomPass.enabled = bloomEnabled;
+  btnBloom.textContent = bloomEnabled ? 'Свечение: ВКЛ' : 'Свечение: ВЫКЛ';
+});
+
+let currentDim = 16;
 let manualPhase = null;
 let packetLossMode = false;
 let paused = false;
 let lastAct = -1;
+
+const DIM_INFO = {
+  3:   { rank: 2,   label: 'ℝ³ (3D · 1 срез, r=2)' },
+  16:  { rank: 11,  label: 'ℝ¹⁶ (наш кодек · 16D, r=11)' },
+  64:  { rank: 44,  label: 'ℝ⁶⁴ (аудио-латент · 64D, r=44)' },
+  512: { rank: 384, label: 'ℝ⁵¹² (гиперпространство LLM · 512D, r=384)' }
+};
+
+dimBtns.forEach((b) => {
+  b.addEventListener('click', () => {
+    currentDim = parseInt(b.dataset.dim, 10);
+    dimBtns.forEach((x) => x.classList.toggle('active-dim', x === b));
+    document.querySelector('.leg-item').innerHTML =
+      `<span class="dot" style="background:#ffd166;box-shadow:0 0 10px #ffd166"></span>Вектор x(t) ∈ ${DIM_INFO[currentDim].label}`;
+  });
+});
 
 pills.forEach((p, idx) => {
   p.addEventListener('click', () => {
@@ -486,6 +556,18 @@ function animate() {
       s.spark.visible = true;
       s.spark.scale.setScalar(0.7 + 0.75 * waveVis);
       activeCurvePts.push(pPos);
+    }
+
+    for (const es of s.extraSheets) {
+      const show = !isDropped && currentDim >= es.minDim && planeVis > 0.12;
+      es.group.visible = show;
+      if (show) {
+        es.eMat.opacity = (currentDim === 512 ? 0.16 : 0.12) * planeVis;
+        es.efMat.opacity = 0.65 * planeVis;
+        if (currentDim === 512) {
+          es.group.rotation.z = simTime * 0.35 + i * 0.2;
+        }
+      }
     }
 
     planeCenters.push(pPos);
