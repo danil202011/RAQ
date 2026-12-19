@@ -1,8 +1,10 @@
 __pycache__/
 *.pyc
 *.pt
+!checkpoints/*.pt
 *.npz
 *.zip
 *.wav
+!samples/**/*.wav
 *.log
 .DS_Store

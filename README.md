@@ -1,7 +1,51 @@
 # RAQ — Radon Acoustic Quantization
 
-**Discrete audio quantization with intersecting hyperplanes instead of fixed codebook points.**  
-*(Full mathematical formulation is in [`THEORY.md`](THEORY.md).)*
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+
+**Discrete neural audio codec using intersecting Multi-Rank Stiefel hyperplanes + global Block-Thomas wavefield inversion instead of VQ codebooks or FSQ grids.**  
+*(Full mathematical formulation is in [`THEORY.md`](THEORY.md), [`THEORY_V2_RU.md`](THEORY_V2_RU.md), and [`THEORY_V3_RU.md`](THEORY_V3_RU.md).)*
+
+---
+
+## New: Studio 24 kHz Direct Haar-200D RAQ Codec (Pretrained Weights + Audio Samples)
+
+Unlike bottleneck-autoencoder codecs that lose articulation before quantization, **RAQ Studio 24 kHz** ([`raq_codec_24k.py`](raq_codec_24k.py)) applies an exact **lossless Haar-pair transform** ($u_t = \frac{a_t+b_t}{\sqrt{2}}$ level, $v_t = \frac{b_t-a_t}{\sqrt{2}}$ intra-pair motion) on 100-bin 24 kHz mel frames (`0.000000` pre-quantization error) and quantizes the 200D state directly with **rate-scalable Multi-Rank Stiefel RAQ strings** (`1.5 / 3.0 / 6.0 / 12.0 kbps`, `256:1` down to `32:1` compression from a single checkpoint) + **Two-Sided 255-Code Cavity Search (`v3`)** + **Zero-Init Residual PostNet**.
+
+- **Pretrained Weights (MIT License — free for commercial use, modification & redistribution):** [`checkpoints/raq_haar200d_24k_32s.pt`](checkpoints/raq_haar200d_24k_32s.pt) (`17.6 MB`)
+- **Rapid Russian Tongue-Twister Audio Samples (`samples/skorogovorka/`):**
+  - Original 24 kHz Source: [`samples/skorogovorka/source_24k.wav`](samples/skorogovorka/source_24k.wav)
+  - **RAQ 12.0 kbps (`32:1` compression, 32 strings + v3 cavity search):** [`samples/skorogovorka/raq_12kbps_32x.wav`](samples/skorogovorka/raq_12kbps_32x.wav)
+  - **RAQ 6.0 kbps (`64:1` compression, 16 strings + v3 cavity search):** [`samples/skorogovorka/raq_6kbps_64x.wav`](samples/skorogovorka/raq_6kbps_64x.wav)
+
+### Head-to-Head vs. Official Meta EnCodec 24 kHz (Unseen 24 kHz Speech Benchmark)
+
+| Rate | Compression (vs. 24 kHz 16-bit PCM) | Meta EnCodec 24 kHz Mel-L1 ↓ | **RAQ Haar-200D + v3 Search Mel-L1 ↓** |
+|---:|---:|---:|---:|
+| `1.5 kbps` (4 strings) | **`256:1`** | `0.8785` | **`0.4830`** |
+| `3.0 kbps` (8 strings) | **`128:1`** | `0.7774` | **`0.3770`** |
+| `6.0 kbps` (16 strings) | **`64:1`** | `0.7209` | **`0.2970`** |
+| `12.0 kbps` (32 strings) | **`32:1`** | `0.6782` | **`0.2300`** |
+
+### Studio 24 kHz CLI & Python Quickstart
+
+```bash
+pip install -r requirements.txt
+
+# Compress any WAV/OGG/FLAC to a compact .raq bitstream (1.5, 3.0, 6.0, or 12.0 kbps)
+python raq_codec_24k.py compress samples/skorogovorka/source_24k.wav out_12k.raq --kbps 12 --recon recon_12k.wav
+python raq_codec_24k.py compress samples/skorogovorka/source_24k.wav out_6k.raq  --kbps 6  --recon recon_6k.wav
+
+# Decompress .raq back to 24 kHz WAV
+python raq_codec_24k.py decompress out_12k.raq decoded_24k.wav
+```
+
+```python
+from raq_codec_24k import RAQStudio24kPipeline
+
+codec = RAQStudio24kPipeline()  # auto-loads checkpoints/raq_haar200d_24k_32s.pt
+codec.compress_file("samples/skorogovorka/source_24k.wav", "clip.raq", kbps=12.0)
+codec.decompress_file("clip.raq", "clip_decoded.wav")
+```
 
 ---
 
@@ -10,16 +54,16 @@
 Standard audio quantizers (`VQ-VAE`, `RVQ`, `SimVQ`, `FSQ`, `LFQ`, `BSQ`) store **fixed points** (centroids or grid vertices). Each 20 ms audio frame is rounded to the nearest point in the table.
 
 **RAQ** works differently:
-1. **Hyperplanes instead of points:** Each byte (`0..255`) defines a tilted **hyperplane** in continuous latent space, not a single point.
-2. **Intersections across time:** One hyperplane leaves room to slide, but 2–3 consecutive frames tilted at different angles **intersect** and pinpoint an exact continuous audio state that never existed in any fixed codebook.
-3. **Global elastic wavefield:** The decoder does not reconstruct frames one by one. It pulls a single continuous trajectory (like an elastic string) through all hyperplane intersections at once—and instantly releases the tension on silence or sharp transients so attacks stay crisp.
-4. **Built-in fault tolerance:** Because adjacent hyperplanes support each other along the trajectory, even if 15% of bytes are randomly dropped, the neighboring planes naturally bridge the gap.
+1. **Hyperplanes instead of points:** Each byte (`0..255`) defines a tilted **Stiefel affine hyperplane** of rank $r \in \{3, 5, 7, 8\}$ in continuous space, not a single point.
+2. **Intersections across time:** Each affine slice leaves $D - r$ directions free. Temporal Continuity-PDE coupling lets measurements from neighboring frames constrain those directions, so the state reconstructed from a byte adapts continuously to its acoustic context.
+3. **Global elastic wavefield:** The decoder does not reconstruct frames independently. It solves a symmetric positive-definite block-tridiagonal variational boundary-value problem in exact $O(T D^3)$ time via **Block-Thomas Cholesky elimination**—and instantly releases string tension on silence or sharp consonant bursts so attacks stay crisp.
+4. **Built-in fault tolerance:** Because adjacent hyperplanes support each other along the trajectory, even if 15% of bytes are randomly dropped, neighboring planes naturally bridge the gap.
 
 ---
 
-## Benchmark Results (400 bit/s = 1 byte / 20 ms)
+## Low-Bitrate Core Quantizer Benchmark (400 bit/s = 1 byte / 20 ms)
 
-All methods were evaluated inside the **exact same encoder/decoder** at the same raw bitrate (`400.0 bit/s`, `640:1` vs. 16 kHz PCM). Only the quantizer changes.
+All methods below were evaluated inside the **exact same encoder/decoder** at the same raw bitrate (`400.0 bit/s`, `640:1` vs. 16 kHz PCM). Only the quantizer changes.
 
 ### 1. Shared Conv1D Spectral Codec (300 Unseen WAVs + Downstream Semantics)
 
@@ -47,25 +91,7 @@ All methods were evaluated inside the **exact same encoder/decoder** at the same
 
 ---
 
-## Strengths & Limitations
-
-**Strengths**
-- **Compression:** `RAQ-RD` reaches `990:1` (`5.173 bits/frame`) while beating `VQ-EMA`, `RVQ-EMA`, `FSQ`, `LFQ`, and `BSQ` on reconstruction quality.
-- **Packet-loss resilience:** `12–21x` lower quality drop under 15% random byte loss (`Δ Mel = +0.0089`).
-- **Audio-LLM & Zero-Shot Semantics:** Lowest Causal Transformer perplexity (`LM-PPL = 4.47`) and highest zero-shot `ESC-50` raw-byte accuracy (`32.50%`).
-
-**Limitations**
-- **Compute:** Encoding/training is ~10–15x slower than simple nearest-neighbor lookup (`VQ`/`FSQ`/`SimVQ`).
-- **Raw phase latents:** Works best on smooth spectral/acoustic latents (e.g., `Vocos` / `iSTFT`); trails `SimVQ` and `RVQ-EMA` on raw time-domain SEANet phase latents.
-- **Extreme OOD amplitude:** On loud synthetic `NSynth` notes, trails closed-loop `Predictive-VQ` on OOD MSE (`0.0800` vs. `0.0711`).
-
----
-
-## Quickstart & 3D Visualization
-
-```bash
-pip install -r requirements.txt
-```
+## Standalone Core Module & 3D Visualization
 
 ```python
 import torch
@@ -78,6 +104,12 @@ codes = model.encode_batch_torch(z, compiled=compiled)
 z_hat = model.decode_batch_torch(codes, compiled=compiled, n_proj_sweeps=0)
 ```
 
-- **Full math & complexity:** [`THEORY.md`](THEORY.md)
-- **Interactive 3D visualization:** [`raq_3d_visual.html`](raq_3d_visual.html)
+- **Full math & complexity:** [`THEORY.md`](THEORY.md), [`THEORY_V2_RU.md`](THEORY_V2_RU.md), [`THEORY_V3_RU.md`](THEORY_V3_RU.md)
+- **Interactive 3D visualizations:** [`raq_3d_visual.html`](raq_3d_visual.html), [`raq_4string_visual.html`](raq_4string_visual.html), [`raq_live_codec.html`](raq_live_codec.html)
 - **Raw benchmark CSVs:** [`results/`](results/)
+
+---
+
+## License
+
+Released under the **[MIT License](LICENSE)** — completely free for commercial and non-commercial use, modification, distribution, and private/public deployment (covering source code, model architecture, and pretrained weights).

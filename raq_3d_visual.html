@@ -490,6 +490,56 @@ function smoothstep(e0, e1, x) {
 const clock = new THREE.Clock();
 let simTime = 0;
 
+// --- Interactive Mouse String-Pulling & Elastic Spring Physics ---
+const raycaster = new THREE.Raycaster();
+const mouseNDC = new THREE.Vector2();
+const dragPlane = new THREE.Plane();
+const dragHit = new THREE.Vector3();
+let draggedIdx = -1;
+const pullDisp = slices.map(() => new THREE.Vector3());
+const pullVel = slices.map(() => new THREE.Vector3());
+
+function updateMouse(e) {
+  mouseNDC.x = (e.clientX / window.innerWidth) * 2 - 1;
+  mouseNDC.y = -(e.clientY / window.innerHeight) * 2 + 1;
+}
+
+renderer.domElement.addEventListener('pointerdown', (e) => {
+  updateMouse(e);
+  raycaster.setFromCamera(mouseNDC, camera);
+  // Find closest string node within ray distance 0.85
+  let bestI = -1, bestD = 0.85;
+  for (let i = 0; i < N_SLICES; i++) {
+    const d = raycaster.ray.distanceToPoint(slices[i].planeGroup.position);
+    if (d < bestD) { bestD = d; bestI = i; }
+  }
+  if (bestI !== -1) {
+    draggedIdx = bestI;
+    controls.enabled = false;
+    const camDir = new THREE.Vector3();
+    camera.getWorldDirection(camDir);
+    dragPlane.setFromNormalAndCoplanarPoint(camDir.negate(), slices[bestI].planeGroup.position);
+  }
+});
+
+window.addEventListener('pointermove', (e) => {
+  if (draggedIdx === -1) return;
+  updateMouse(e);
+  raycaster.setFromCamera(mouseNDC, camera);
+  if (raycaster.ray.intersectPlane(dragPlane, dragHit)) {
+    const baseP = signalPoint(slices[draggedIdx].u, simTime * 0.55);
+    pullDisp[draggedIdx].subVectors(dragHit, baseP).clampLength(0, 5.5);
+    pullVel[draggedIdx].set(0, 0, 0);
+  }
+});
+
+window.addEventListener('pointerup', () => {
+  if (draggedIdx !== -1) {
+    draggedIdx = -1;
+    controls.enabled = true;
+  }
+});
+
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
@@ -519,12 +569,22 @@ function animate() {
     stepDesc.textContent = STEPS[activeAct].desc;
   }
 
+  // Elastic string spring-back physics (coupled neighbors!)
+  for (let i = 0; i < N_SLICES; i++) {
+    if (i === draggedIdx) continue;
+    const f = pullDisp[i].clone().multiplyScalar(-38.0);
+    if (i > 0) f.addScaledVector(pullDisp[i - 1].clone().sub(pullDisp[i]), 26.0);
+    if (i < N_SLICES - 1) f.addScaledVector(pullDisp[i + 1].clone().sub(pullDisp[i]), 26.0);
+    pullVel[i].addScaledVector(f, dt).multiplyScalar(Math.exp(-4.2 * dt));
+    pullDisp[i].addScaledVector(pullVel[i], dt);
+  }
+
   const planeCenters = [];
   const activeCurvePts = [];
   for (let i = 0; i < N_SLICES; i++) {
     const s = slices[i];
     const isDropped = packetLossMode && DROPPED_IDX.has(i);
-    const sigPos = signalPoint(s.u, simTime * 0.55);
+    const sigPos = signalPoint(s.u, simTime * 0.55).add(pullDisp[i]);
     orientArrow(s.sigArrow, new THREE.Vector3(sigPos.x, 0, 0), sigPos);
 
     const pPos = sigPos.clone().addScaledVector(s.explodeOffset, explode);
