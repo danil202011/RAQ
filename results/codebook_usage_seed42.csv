@@ -1,9 +1,0 @@
-method,active_codes,entropy_bits
-VQ-EMA,239,6.496
-RVQ-EMA,235,6.516
-FSQ,256,6.263
-LFQ,252,5.67
-BSQ,256,7.393
-Predictive-VQ,254,6.614
-RAQ,222,6.531
-RAQ-RD,197,5.173

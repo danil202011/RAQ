@@ -1,9 +1,0 @@
-method,val_loss,top1_acc,top5_acc
-Unquantized-Skyline,1.803,47.0,82.0
-Predictive-VQ,2.0491,41.5,75.0
-LFQ,2.215,39.0,71.5
-FSQ,2.1565,39.0,72.5
-RVQ-EMA,2.2366,37.0,72.5
-VQ-EMA,2.2201,37.0,70.5
-RAQ,2.1763,36.0,73.5
-BSQ,2.2448,34.5,68.5

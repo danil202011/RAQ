@@ -1,27 +1,5 @@
-"""
-RTWQ: Radon-Transport Wavefield Quantization for Audio.
+"""Базовая модель RAQ для последовательностей векторов."""
 
-A genuinely centroid-free and grid-free discrete audio quantization method:
-- Active tokens b in {1..223} live on the Affine Grassmannian Graff(D - r, D):
-  each byte defines a (D - r)-dimensional affine hyperplane U_b^T x_t = tau_b
-  (storing ONLY Stiefel normal frame U_b in St(D, r) and r-dimensional Radon
-  offset tau_b in R^r -- ZERO D-dimensional spectral centroids!) coupled with
-  a local tridiagonal continuity-PDE frequency-transport operator T(delta_b)
-  and idempotent directed shock gates g_b = (g_in, g_out).
-- Boundary shock tokens b in {224..255} carry full-rank wavefront boundary walls
-  (r_shock = D_act) with free gates in [0, 1]^2 to isolate instantaneous 1-frame
-  percussive impacts and sharp attacks with zero pre-echo.
-- Token b = 0 is a hermetically sealed zero-energy silence vacuum (x_t === 0,
-  g_0 = (0, 0)), guaranteeing exact IEEE-754 0.00000 silent-frame power leakage.
-- Decoding solves a strictly SPD block-tridiagonal variational wavefield
-  equilibrium with non-negative orthant projection in O(T) deterministic time
-  with ZERO neural network layers and ZERO per-file header/side-info bits
-  (strictly 1 uint8 byte per 20 ms frame = 400.0 bit/s).
-- Encoding solves a delayed-decision inverse Radon trajectory problem via
-  Riccati Information-Filter Observability + Red-Black Bipartite Parallel
-  Elliptic ICM sweeps directly over perceptual spectral, modulation-envelope,
-  and peak-power distortion.
-"""
 
 from __future__ import annotations
 

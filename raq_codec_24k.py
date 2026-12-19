@@ -1,12 +1,9 @@
-"""RAQ Studio 24kHz Neural Audio Codec — Direct Haar-200D + Multi-Rank Stiefel RAQ + v3 Cavity Search.
+"""Кодек RAQ для монофонической речи 24 кГц.
 
-MIT Licensed (commercial use, modification, and redistribution permitted).
-Encode any 24kHz/48kHz audio file into rate-scalable .raq bitstreams (1.5 / 3.0 / 6.0 / 12.0 kbps)
-and decode back to studio 24kHz WAV without VQ centroids, FSQ grids, or lossy bottleneck autoencoders.
-
-CLI Usage:
-    python raq_codec_24k.py compress input.wav out.raq --kbps 12 --recon out_12k.wav
-    python raq_codec_24k.py decompress out.raq decoded.wav
+Преобразует аудио в поток .raq с номинальным битрейтом 1,5, 3, 6 или 12 кбит/с
+и восстанавливает его в WAV. Примеры:
+    python raq_codec_24k.py compress input.wav output.raq --kbps 12 --recon restored.wav
+    python raq_codec_24k.py decompress output.raq restored.wav
 """
 import argparse
 import math
@@ -500,28 +497,28 @@ class RAQStudio24kPipeline:
 
 
 def main():
-    p = argparse.ArgumentParser(description='RAQ Studio 24kHz Neural Audio Codec')
+    p = argparse.ArgumentParser(description='Кодек RAQ для монофонического аудио 24 кГц')
     sub = p.add_subparsers(dest='cmd', required=True)
     c = sub.add_parser('compress')
     c.add_argument('input_wav')
     c.add_argument('output_raq')
     c.add_argument('--kbps', type=float, default=12.0, choices=[1.5, 3.0, 6.0, 12.0])
-    c.add_argument('--recon', default=None, help='Optional reconstructed WAV path')
-    c.add_argument('--ckpt', default=None)
+    c.add_argument('--recon', default=None, help='Дополнительно сохранить восстановленный WAV')
+    c.add_argument('--ckpt', default=None, help='Путь к чекпойнту RAQ')
 
     d = sub.add_parser('decompress')
     d.add_argument('input_raq')
     d.add_argument('output_wav')
-    d.add_argument('--ckpt', default=None)
+    d.add_argument('--ckpt', default=None, help='Путь к чекпойнту RAQ')
 
     args = p.parse_args()
     pipe = RAQStudio24kPipeline(ckpt_path=args.ckpt)
     if args.cmd == 'compress':
         n_bytes = pipe.compress_file(args.input_wav, args.output_raq, kbps=args.kbps, recon_out=args.recon)
-        print(f'[RAQ] Compressed {args.input_wav} -> {args.output_raq} ({n_bytes} bytes @ {args.kbps} kbps)')
+        print(f'[RAQ] Сжато: {args.input_wav} -> {args.output_raq} ({n_bytes} байт, {args.kbps} кбит/с)')
     else:
         pipe.decompress_file(args.input_raq, args.output_wav)
-        print(f'[RAQ] Decompressed {args.input_raq} -> {args.output_wav}')
+        print(f'[RAQ] Восстановлено: {args.input_raq} -> {args.output_wav}')
 
 
 if __name__ == '__main__':

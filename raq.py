@@ -1,5 +1,5 @@
 """
-RAQ (Radon Acoustic Quantization) public module interface.
+Интерфейс RAQ для квантования и обучения.
 """
 
 from rtwq import RTWQModel as RAQModel, train_rtwq as train_raq

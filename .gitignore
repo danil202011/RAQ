@@ -1,4 +1,5 @@
 __pycache__/
+.venv/
 *.pyc
 *.pt
 !checkpoints/*.pt
@@ -8,3 +9,6 @@ __pycache__/
 !samples/**/*.wav
 *.log
 .DS_Store
+
+local_audio/
+README_GEMINI_RU.md
