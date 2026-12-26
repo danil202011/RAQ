@@ -1,7 +1,17 @@
-"""RAQ 2.0 — Universal Adaptive Radon-Sheaf Quantization."""
+"""RAQ 2.0 — Universal Adaptive & Laminar Path-Space Radon-Sheaf Quantization."""
 
 from .codec import RAQ2, RAQ2Config, quantize_auto
 from .codebooks import convex_water_filling, get_lloyd_max, quantize_e8
+from .laminar import (
+    KailathWebVelocityNet,
+    LaminarRAQAutoencoder,
+    ProgressiveRadonWeb,
+    RadonWebPacket,
+    build_rotated_stiefel_frames,
+    compute_kailath_web_context,
+    laminar_path_elbo_terms,
+    measure_trajectory_laminarity,
+)
 from .meta_controller import DiscountedHedgeSwitcher, ModalityProfile, analyze_tensor
 from .solvers import (
     black_rangarajan_weight,
@@ -23,7 +33,6 @@ __all__ = [
     "RAQ2",
     "RAQ2Config",
     "quantize_auto",
-    "RAQ2Config",
     "ModalityProfile",
     "analyze_tensor",
     "DiscountedHedgeSwitcher",
@@ -41,4 +50,12 @@ __all__ = [
     "solve_raq2_sphere",
     "wyner_ziv_e8_encode_parallel",
     "wyner_ziv_e8_decode_sheaf",
+    "KailathWebVelocityNet",
+    "LaminarRAQAutoencoder",
+    "ProgressiveRadonWeb",
+    "RadonWebPacket",
+    "build_rotated_stiefel_frames",
+    "compute_kailath_web_context",
+    "laminar_path_elbo_terms",
+    "measure_trajectory_laminarity",
 ]

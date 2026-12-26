@@ -17,6 +17,7 @@ from typing import Dict, Optional, Tuple
 
 import torch
 
+from .laminar import ProgressiveRadonWeb, RadonWebPacket
 from .meta_controller import ModalityProfile, analyze_tensor
 from .solvers import (
     solve_raq2_1d,
@@ -145,6 +146,39 @@ class RAQ2:
         b = self.config.bits if bits is None else bits
         qjl = self.config.unbiased_qjl if unbiased_qjl is None else unbiased_qjl
         return solve_raq2_kv_batched(x, bits=b, unbiased_qjl=qjl, seed=self.config.seed)
+
+    def encode_progressive_web(
+        self,
+        x: torch.Tensor,
+        max_slices: int = 8,
+        bits_per_slice: int = 4,
+        s_min: float = 0.08,
+        adaptive_waterfill: bool = True,
+    ) -> RadonWebPacket:
+        """
+        Encodes `x` `(T, D)` or `(B, T, D)` into progressive rotated Radon hyperplane slices
+        with automatic `s_min > 0` zero-slice waterfilling on predictable Elastic Web nodes.
+        """
+        web = ProgressiveRadonWeb(
+            max_slices=max_slices,
+            bits_per_slice=bits_per_slice,
+            s_min=s_min,
+            seed=self.config.seed,
+        )
+        return web.encode(x, adaptive_waterfill=adaptive_waterfill)
+
+    def decode_progressive_web(
+        self,
+        pkt: RadonWebPacket,
+        active_slices: Optional[int] = None,
+    ) -> Tuple[torch.Tensor, Dict[str, float]]:
+        """Decodes a `RadonWebPacket` truncated to ANY prefix `active_slices in 1..max_slices`."""
+        web = ProgressiveRadonWeb(
+            max_slices=pkt.max_slices,
+            bits_per_slice=pkt.bits_per_slice,
+            seed=pkt.seed,
+        )
+        return web.decode(pkt, active_slices=active_slices, squeeze_single_batch=(pkt.shape[0] == 1))
 
 
 def quantize_auto(x: torch.Tensor, bits: float = 2.0, **kwargs) -> Tuple[torch.Tensor, Dict[str, float | str]]:
