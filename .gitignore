@@ -12,3 +12,5 @@ __pycache__/
 
 local_audio/
 README_GEMINI_RU.md
+
+/.experiments/

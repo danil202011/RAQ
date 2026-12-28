@@ -1,0 +1,3 @@
+FROM docker.io/library/ubuntu:24.04
+RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends g++ clang-18 lld-18 make python3
+ENV LC_ALL=C LANG=C TZ=UTC

@@ -1,0 +1,32 @@
+[project]
+name = "raq"
+version = "0.1.0"
+description = "RAQ adaptive quantization experiments and codec"
+requires-python = ">=3.11,<3.12"
+dependencies = [
+    "torch",
+    "numpy",
+]
+
+[dependency-groups]
+codec = [
+    "torchaudio",
+    "soundfile>=0.12.1",
+    "librosa>=0.10.1",
+    "vocos>=0.1.0",
+    "encodec",
+]
+bench = [
+    "scipy>=1.11.0",
+    "soundfile>=0.12.1",
+    "librosa>=0.10.1",
+    "vocos>=0.1.0",
+    "pandas>=2.0.0",
+    "scikit-learn>=1.3.0",
+    "vector-quantize-pytorch>=1.14.0",
+    "pystoi>=0.4.1",
+    "threadpoolctl>=3.2.0",
+]
+
+[tool.uv]
+package = false
