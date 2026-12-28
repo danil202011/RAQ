@@ -251,6 +251,7 @@ def laminar_path_elbo_terms(
     s_max: float = 2.8,
     n_snr_bins: int = 4,
     use_self_cond: bool = True,
+    collect_stats: bool = True,
 ) -> Tuple[torch.Tensor, torch.Tensor, Dict[str, float]]:
     """
     Exact parameter-free Path-Space Trajectory Penalty + s_min Variational Power Control (Theorem 2).
@@ -298,6 +299,8 @@ def laminar_path_elbo_terms(
         sq_err = (r_s - r_hat).pow(2).sum(dim=-1)  # (...)
         err_bins.append(sq_err.mean())
 
+        if not collect_stats:
+            continue
         # Normalized denoiser error relative to target energy E[||r_s||^2] (1.0 == pure white noise cliff!)
         denom = r_s.pow(2).sum(dim=-1).mean().clamp(min=1e-8)
         mmse_norm_bins.append(float((sq_err.mean() / denom).detach().item()))
@@ -305,6 +308,8 @@ def laminar_path_elbo_terms(
     mean_sq_err = torch.stack(err_bins).mean()
     loss_diff = 0.5 * (s_max - s_min) * mean_sq_err
 
+    if not collect_stats:
+        return loss_diff, loss_prior, {}
     stats = {
         "loss_diff": float(loss_diff.detach().item()),
         "loss_prior": float(loss_prior.detach().item()),
