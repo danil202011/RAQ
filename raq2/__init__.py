@@ -11,6 +11,8 @@ from .laminar import (
     compute_kailath_web_context,
     laminar_path_elbo_terms,
     measure_trajectory_laminarity,
+    project_bounded_hyperplane_disk,
+    solve_bounded_hyperplanes,
 )
 from .meta_controller import DiscountedHedgeSwitcher, ModalityProfile, analyze_tensor
 from .solvers import (
@@ -58,4 +60,6 @@ __all__ = [
     "compute_kailath_web_context",
     "laminar_path_elbo_terms",
     "measure_trajectory_laminarity",
+    "project_bounded_hyperplane_disk",
+    "solve_bounded_hyperplanes",
 ]
